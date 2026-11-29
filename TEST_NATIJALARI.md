@@ -49,7 +49,7 @@ Har run'da `operatsiyalarniKorish` ataylab o'tkazib yuboriladi (faqat qo'lda, ma
 | 28.11, 12:07 | ms | 8:27 | 6 / 3 / 29 | Test xatosi: mijoz `313141918` o'rniga `31314191800007` (MAXSAM778) tanlangan, takliflar «Pul mablag'i yetarli emas». STIR endi alohida son bo'lib mos kelishi kerak (tuzatildi) |
 | 28.11, 13:31 | ms | 16:56 | 25 / 10 / 2 | Sotuvchi zakalati **kafolat limiti** hisobidan band qilingan (sozlama o'zgargan): sotuvchining erkin puli kutilganidan farq qildi. Foydalanuvchi sozlamani qaytardi |
 | **28.11, 14:01** | **ms** | **17:11** | **34 / 1 / 2** | Kontrakt ID 337 (savdo 294). Qattiq tekshiruvlar: to'lovda band/erkin/jami, YBHR da ikkala tomon puli, muddat uzaytirishda pul o'zgarmasligi, sana sotuvchida ham xaridorda ham. Xato: 5-bo'lim 1 |
-| 29.11, 13:22 | ms | 12:47 | 19 / 2 / 16 | «Асбестовый шнур»: hamma takliflar «Bu mahsulotni sotib olish mumkin emas, makleryatga murojaat qiling». Mahsulot «Кирпич» ga almashtirildi |
+| 29.11, 13:22 | ms | 11:47 | 19 / 2 / 16 | «Асбестовый шнур»: hamma takliflar «Bu mahsulotni sotib olish mumkin emas, makleryatga murojaat qiling». Mahsulot «Кирпич» ga almashtirildi |
 | 29.11, 13:46 | ms | 15:06 | 29 / 2 / 6 | «Кирпич». Test xatosi: bekor qilish so'rovi «Loading...» da turganda keyingi oyna ochilgan (tuzatildi) |
 | **29.11, 14:04** | **ms** | **16:58** | **34 / 1 / 2** | «Кирпич», kontrakt ID 350 (savdo 303), bitimlar B26000657–665. Hamma stsenariy ✓. Xato: 5-bo'lim 1 |
 

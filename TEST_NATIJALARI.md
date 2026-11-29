@@ -44,6 +44,14 @@ Har run'da `operatsiyalarniKorish` ataylab o'tkazib yuboriladi (faqat qo'lda, ma
 | 26.11, 09:47 | ms | 17:00 | 32 / 3 / 1 | To'liq, 2 kontrakt (biri rad etildi), bekor qilishda 6 so'rov. Xatolar: 5-bo'lim 1, 2 va 2-bitimda test xatosi (eski balans ishlatilgan, tuzatildi) |
 | 26.11, 14:26 | ms | 14:01 | 33 / 2 / 1 | Savdo vaqti 1 daqiqa qilib sinaldi: 2 ta negativ ulgurmadi, savdo vaqti yana 3 daqiqa qilindi |
 | **26.11, 15:14** | **ms** | **16:55** | **32 / 3 / 1** | To'liq, kontrakt ID 201 (savdo 167), rad etilgani ID 200. Xatolar: 5-bo'lim 1, 2; yetkazish muddatida E-IMZO paroli (tuzatildi) |
+| 26.11, 18:42 | ms | 15:45 | 34 / 1 / 2 | Kontrakt ID 216 (savdo 179). Xato: 5-bo'lim 1. Hujjat yuklash ✓ (alohida va «Barchasini yuklab olish») |
+| 28.11, 10:03 | ms | 5:32 | 17 / 1 / 19 | 4-qadamda savdoga chiqarish jadvali bo'sh, sessiya «Yakunlangan» (jadvalda kechki eski savdo qatorlari qolgan). 10:14 dagi run'da shu joy o'tdi |
+| 28.11, 12:07 | ms | 8:27 | 6 / 3 / 29 | Test xatosi: mijoz `313141918` o'rniga `31314191800007` (MAXSAM778) tanlangan, takliflar «Pul mablag'i yetarli emas». STIR endi alohida son bo'lib mos kelishi kerak (tuzatildi) |
+| 28.11, 13:31 | ms | 16:56 | 25 / 10 / 2 | Sotuvchi zakalati **kafolat limiti** hisobidan band qilingan (sozlama o'zgargan): sotuvchining erkin puli kutilganidan farq qildi. Foydalanuvchi sozlamani qaytardi |
+| **28.11, 14:01** | **ms** | **17:11** | **34 / 1 / 2** | Kontrakt ID 337 (savdo 294). Qattiq tekshiruvlar: to'lovda band/erkin/jami, YBHR da ikkala tomon puli, muddat uzaytirishda pul o'zgarmasligi, sana sotuvchida ham xaridorda ham. Xato: 5-bo'lim 1 |
+| 29.11, 13:22 | ms | 12:47 | 19 / 2 / 16 | «Асбестовый шнур»: hamma takliflar «Bu mahsulotni sotib olish mumkin emas, makleryatga murojaat qiling». Mahsulot «Кирпич» ga almashtirildi |
+| 29.11, 13:46 | ms | 15:06 | 29 / 2 / 6 | «Кирпич». Test xatosi: bekor qilish so'rovi «Loading...» da turganda keyingi oyna ochilgan (tuzatildi) |
+| **29.11, 14:04** | **ms** | **16:58** | **34 / 1 / 2** | «Кирпич», kontrakt ID 350 (savdo 303), bitimlar B26000657–665. Hamma stsenariy ✓. Xato: 5-bo'lim 1 |
 
 **Muhim tuzatish:** 12:00 dan oldingi run'larda test yangi kontrakt yaratib tasdiqlagan, lekin savdoga jadvaldagi birinchi qatorni, ya'ni **eski 80-kontraktni** chiqargan. Demak, «kontrakt → tasdiqlash → savdo» zanjiri o'sha run'larda to'liq sinalmagan. 12:00 dan boshlab zanjir aniq kontrakt bo'yicha: yuborilgan vaqt (soniyasigacha) + mahsulot + sotuvchi STIR → moderatordagi ID → savdo raqami → savdo va bitimlar faqat shu raqamda (ID 166→140, 167→141, 168→142).
 

@@ -232,7 +232,19 @@ public abstract class AuctionFlowTest extends SavdoAsos {
         System.out.println("2a) Rad etish: 1 rol yetarli, kontrakt darhol 'Rad etilgan' ga o'tdi (ID " + radId + ") ✓");
     }
 
+    /** Jadval qator topilgandan keyin qayta chizilishi mumkin (stale element): 3 martagacha qayta uriniladi. */
     void radOynasi() {
+        for (int u = 0; ; u++) {
+            try { radOynasiBir(); return; }
+            catch (org.openqa.selenium.StaleElementReferenceException e) {
+                if (u >= 2) throw e;
+                System.out.println("2a) jadval qayta chizildi (stale element), 'Rad etish' oynasi qayta ochilmoqda");
+                sleep(1000);
+            }
+        }
+    }
+
+    void radOynasiBir() {
         WebElement row = waitFor(() -> yangiQator(radId), 10);
         Assert.assertNotNull(row, "Kontrakt ID " + radId + " 'Yangi' ro'yxatida topilmadi");
         List<WebElement> tds = row.findElements(By.cssSelector("td"));
@@ -1062,7 +1074,8 @@ public abstract class AuctionFlowTest extends SavdoAsos {
             try {
                 if (!op.isDisplayed()) continue;
                 if (first == null) first = op;
-                if (!joriyMijoz.isEmpty() && op.getText().contains(joriyMijoz)) return op;
+                // STIR alohida son bo'lib turishi kerak: "313141918" boshqa mijozning "31314191800007" (JShShIR) ichida ham bor
+                if (!joriyMijoz.isEmpty() && java.util.regex.Pattern.compile("(?<!\\d)" + java.util.regex.Pattern.quote(joriyMijoz) + "(?!\\d)").matcher(op.getText()).find()) return op;
             } catch (Exception ignore) {}
         }
         return joriyMijoz.isEmpty() ? first : null;

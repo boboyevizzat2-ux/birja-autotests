@@ -52,6 +52,7 @@ Har run'da `operatsiyalarniKorish` ataylab o'tkazib yuboriladi (faqat qo'lda, ma
 | 29.11, 13:22 | ms | 11:47 | 19 / 2 / 16 | «Асбестовый шнур»: hamma takliflar «Bu mahsulotni sotib olish mumkin emas, makleryatga murojaat qiling». Mahsulot «Кирпич» ga almashtirildi |
 | 29.11, 13:46 | ms | 15:06 | 29 / 2 / 6 | «Кирпич». Test xatosi: bekor qilish so'rovi «Loading...» da turganda keyingi oyna ochilgan (tuzatildi) |
 | **29.11, 14:04** | **ms** | **16:58** | **34 / 1 / 2** | «Кирпич», kontrakt ID 350 (savdo 303), bitimlar B26000657–665. Hamma stsenariy ✓. Xato: 5-bo'lim 1 |
+| **29.11, 14:35** | **ms** | **17:48** | **34 / 1 / 2** | «Кирпич», kontrakt ID 352 (savdo 304), bitimlar B26000666–674. Hamma stsenariy ✓. Bitimlar faqat 3-o'qishda (~50 s) chiqdi. Xato: 5-bo'lim 1 |
 
 **Muhim tuzatish:** 12:00 dan oldingi run'larda test yangi kontrakt yaratib tasdiqlagan, lekin savdoga jadvaldagi birinchi qatorni, ya'ni **eski 80-kontraktni** chiqargan. Demak, «kontrakt → tasdiqlash → savdo» zanjiri o'sha run'larda to'liq sinalmagan. 12:00 dan boshlab zanjir aniq kontrakt bo'yicha: yuborilgan vaqt (soniyasigacha) + mahsulot + sotuvchi STIR → moderatordagi ID → savdo raqami → savdo va bitimlar faqat shu raqamda (ID 166→140, 167→141, 168→142).
 

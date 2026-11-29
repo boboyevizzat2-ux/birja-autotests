@@ -93,7 +93,7 @@ public abstract class BaseTest {
     }
 
     protected WebDriver openBrowser() {
-        ChromeDriver cd = new ChromeDriver(chromeOptions());
+        ChromeDriver cd = new BirjaDriver(chromeOptions()); // 502/503/504 da 10 s kutib qayta ochadi
         grantEimzo(cd, saytlar());
         driver = cd;
         driver.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(60));
@@ -110,7 +110,7 @@ public abstract class BaseTest {
         WebDriver d = SESSIYALAR.get(who);
         if (d == null) {
             ChromeOptions o = chromeOptions("chrome-profile-" + who); // har bir foydalanuvchiga alohida profil
-            ChromeDriver cd = new ChromeDriver(o);
+            ChromeDriver cd = new BirjaDriver(o); // 502/503/504 da 10 s kutib qayta ochadi
             grantEimzo(cd, saytlar());
             cd.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(60));
             d = cd;

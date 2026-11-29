@@ -67,7 +67,12 @@ public class BitimHolatlariTest extends BaseTest {
         hujjatlarniYuklash("trader2", "Sotib olish", no, true);
         String miqdor = Config.getOr("bitim.lotHajmi", "1");
         ybhrYuborish(no, miqdor);
+        // YBHR tasdiqlanganda: xaridorning band pulidan 1 000 000 sotuvchiga o'tadi, sotuvchining zakalati (100 000) ham qaytadi
+        BigDecimal[] x0 = xaridorBalans(), s0 = sotuvchiBalans();
         ybhrTasdiqlash(no);
+        BigDecimal[] x1 = xaridorBalans(), s1 = sotuvchiBalans();
+        pulFarqi(no, "YBHR to'liq", "xaridor", x0, x1, -1_000_000, 0);
+        pulFarqi(no, "YBHR to'liq", "sotuvchi", s0, s1, 1_000_000, 1_000_000 + JARIMA);
         String h = holatQanday("trader1", "Sotish", no);
         System.out.println("YBHR to'liq " + no + " holati: " + h);
         Assert.assertTrue(h.contains("Bajarildi"), no + ": to'liq YBHR tasdiqlangandan keyin holat 'Bajarildi' emas: " + h);
@@ -81,7 +86,12 @@ public class BitimHolatlariTest extends BaseTest {
         if (!holatQanday("trader2", "Sotib olish", no).contains("To'langan")) tolov(no);
         String yarim = Config.getOr("bitim.yarimHajm", "0.5");
         ybhrYuborish(no, yarim);
+        // yarmi tasdiqlanganda: xaridorning band pulidan 500 000 sotuvchiga o'tadi; zakalatlar kelishuvgacha band turadi
+        BigDecimal[] x0 = xaridorBalans(), s0 = sotuvchiBalans();
         ybhrTasdiqlash(no);
+        BigDecimal[] x1 = xaridorBalans(), s1 = sotuvchiBalans();
+        pulFarqi(no, "YBHR yarmi", "xaridor", x0, x1, -500_000, 0);
+        pulFarqi(no, "YBHR yarmi", "sotuvchi", s0, s1, 500_000, 500_000);
         bekorQilish(no, "Kelishuv", null, "Qisman bajarildi");
         hisobTekshir(no, X + ">" + X + " 900000 toliq tolovini blokirovkalash", X + ">" + S + " 500000 yetkazilgan tovar uchun tolov",
                 X + ">" + X + " 400000 toliq tolovini blokirovkadan chiqarish", X + ">" + X + " 100000 zakalat pulini blokirovkadan chiqarish");
@@ -181,8 +191,12 @@ public class BitimHolatlariTest extends BaseTest {
     @Test(priority = 26, description = "6-bitim: TO'LOV muddatini uzaytirish: qabul (sana + N ish kuni) va rad etish (sana o'zgarmaydi)")
     public void h6_tolovMuddatiniUzaytirish() {
         String no = bitim("tolovUzaytirish", 5, "B26000261");
+        BigDecimal[] x0 = xaridorBalans(), s0 = sotuvchiBalans();
         muddatUzaytirish(no, "To'lov muddatini uzaytirish", "payment-request", "To'lovning oxirgi muddati", true);
         muddatUzaytirish(no, "To'lov muddatini uzaytirish", "payment-request", "To'lovning oxirgi muddati", false);
+        // muddat uzaytirishda hech kimning puli o'zgarmasligi kerak (jami ham, erkin ham)
+        pulFarqi(no, "To'lov muddatini uzaytirish", "xaridor", x0, xaridorBalans(), 0, 0);
+        pulFarqi(no, "To'lov muddatini uzaytirish", "sotuvchi", s0, sotuvchiBalans(), 0, 0);
         hisobTekshir(no); // muddat uzaytirishda pul harakati bo'lmasligi kerak
         sotuvchiHisobTekshir(no);
     }
@@ -191,8 +205,11 @@ public class BitimHolatlariTest extends BaseTest {
     public void h7_yetkazibBerishMuddatiniUzaytirish() {
         String no = bitim("yetkazishUzaytirish", 6, "B26000262");
         if (!holatQanday("trader2", "Sotib olish", no).contains("To'langan")) tolov(no);
+        BigDecimal[] x0 = xaridorBalans(), s0 = sotuvchiBalans();
         muddatUzaytirish(no, "Yetkazib berish muddatini uzaytirish", "delivered-request", "Oxirgi yetkazib berish kuni", true);
         muddatUzaytirish(no, "Yetkazib berish muddatini uzaytirish", "delivered-request", "Oxirgi yetkazib berish kuni", false);
+        pulFarqi(no, "Yetkazish muddatini uzaytirish", "xaridor", x0, xaridorBalans(), 0, 0);
+        pulFarqi(no, "Yetkazish muddatini uzaytirish", "sotuvchi", s0, sotuvchiBalans(), 0, 0);
         hisobTekshir(no, X + ">" + X + " 900000 toliq tolovini blokirovkalash");
         sotuvchiHisobTekshir(no);
     }
@@ -508,8 +525,13 @@ public class BitimHolatlariTest extends BaseTest {
         // to'lov = bitim summasi - oldindan band qilingan zakalat (1 000 000 - 100 000 = 900 000)
         if (oldin != null && keyin != null) {
             BigDecimal kamaydi = oldin[1].subtract(keyin[1]);
-            System.out.println("TO'LOV " + no + ": erkin mablag' " + kamaydi + " ga kamaydi (kutilgan " + TOLOV + ")");
+            BigDecimal barchaFarq = keyin[0].subtract(oldin[0]), bandFarq = keyin[2].subtract(oldin[2]);
+            boolean ok = kamaydi.longValue() == TOLOV && barchaFarq.signum() == 0 && bandFarq.longValue() == TOLOV;
+            System.out.println("TO'LOV " + no + ": erkin " + kamaydi.negate() + " (kutilgan -" + TOLOV + "), band +" + bandFarq + " (kutilgan +" + TOLOV + "), barcha " + barchaFarq + " (kutilgan 0)" + (ok ? " ✓" : ""));
             Assert.assertEquals(kamaydi.longValue(), TOLOV, no + ": to'lovdan keyin xaridorning erkin mablag'i kutilgandek kamaymadi");
+            // to'lov pul blokirovkasi: jami o'zgarmaydi, erkin puldan bandga o'tadi
+            Assert.assertEquals(barchaFarq.longValue(), 0L, no + ": to'lovda xaridorning jami balansi o'zgarmasligi kerak edi");
+            Assert.assertEquals(bandFarq.longValue(), TOLOV, no + ": to'lovda band (blokirovka) summasi " + TOLOV + " ga oshmadi");
         }
     }
 
@@ -606,6 +628,12 @@ public class BitimHolatlariTest extends BaseTest {
         dialogTugma("Tasdiqlash");
         Eimzo.typePassword(10);
         List<String> x = xabarKut();
+        // server hali javob bermagan bo'lsa ("Loading..."): javob va oyna yopilishini kutamiz, aks holda keyingi so'rov oynasi buziladi
+        if (x.stream().noneMatch(t -> !t.isBlank() && !t.startsWith("Loading"))) {
+            waitFor(() -> toasts(driver).stream().anyMatch(t -> !t.isBlank() && !t.startsWith("Loading")) ? Boolean.TRUE : null, 15);
+            x = toasts(driver);
+        }
+        waitFor(() -> dialog() == null ? Boolean.TRUE : null, 10);
         System.out.println("BEKOR (" + tur + ") " + no + " so'rov yuborildi. Xabarlar: " + x);
         return x;
     }
@@ -706,12 +734,25 @@ public class BitimHolatlariTest extends BaseTest {
         jadvalKut(driver);
         WebElement t = visible(driver, By.xpath("//main//*[starts-with(normalize-space(.),'" + tab + "')][not(*) or self::button]"));
         if (t != null) { jsClick(driver, t); jadvalKut(driver); }
-        Assert.assertNotNull(rowWith(no), no + ": '" + band + "' so'rovi '" + tab + "' ro'yxatida yo'q");
+        WebElement sr = rowWith(no);
+        Assert.assertNotNull(sr, no + ": '" + band + "' so'rovi '" + tab + "' ro'yxatida yo'q");
+        // so'rov qatorida so'ralgan kun soni (vaqtdan keyingi ustun: "... 23:59 | 2 | ...") aynan N bo'lishi kerak
+        String sq = clean(sr.getText());
+        java.util.regex.Matcher km = java.util.regex.Pattern.compile("\\d{2}:\\d{2}\\s*\\|\\s*(\\d+)\\s*\\|").matcher(sq);
+        if (km.find()) {
+            System.out.println(band.toUpperCase() + " " + no + " '" + tab + "' qatorida kun soni: " + km.group(1) + " (so'ralgan " + n + ")" + (km.group(1).equals(String.valueOf(n)) ? " ✓" : ""));
+            Assert.assertEquals(Integer.parseInt(km.group(1)), n, no + ": so'rov qatorida kun soni so'ralganidan boshqa: " + sq);
+        } else System.out.println(band.toUpperCase() + " " + no + ": so'rov qatorida kun soni o'qilmadi: " + cut(sq, 300));
+        java.time.LocalDate kutilgan = qabul ? ishKuniQoshish(eski, n) : eski;
+        // xaridor tomonida ham sana bir xil bo'lishi kerak
+        java.time.LocalDate xaridorda = sana(bitimQatori("Sotib olish", no), sanaUstuni);
         login("trader1");
         java.time.LocalDate yangi = sana(bitimQatori("Sotish", no), sanaUstuni);
-        java.time.LocalDate kutilgan = qabul ? ishKuniQoshish(eski, n) : eski;
-        System.out.println(band.toUpperCase() + " " + no + (qabul ? " QABUL" : " RAD") + ": " + sanaUstuni + " " + eski + " -> " + yangi + " (kutilgan " + kutilgan + ")");
-        Assert.assertEquals(yangi, kutilgan, no + ": '" + sanaUstuni + "' " + (qabul ? n + " ish kuniga to'g'ri uzaymadi" : "rad etilgandan keyin o'zgarib ketdi"));
+        boolean ok = yangi.equals(kutilgan) && xaridorda.equals(kutilgan);
+        System.out.println(band.toUpperCase() + " " + no + (qabul ? " QABUL" : " RAD") + ": " + sanaUstuni + " " + eski + " -> sotuvchida " + yangi + ", xaridorda " + xaridorda
+                + " (kutilgan " + kutilgan + (qabul ? ", +" + n + " ish kuni" : ", o'zgarmasligi kerak") + ")" + (ok ? " ✓" : ""));
+        Assert.assertEquals(yangi, kutilgan, no + ": sotuvchida '" + sanaUstuni + "' " + (qabul ? n + " ish kuniga to'g'ri uzaymadi" : "rad etilgandan keyin o'zgarib ketdi"));
+        Assert.assertEquals(xaridorda, kutilgan, no + ": xaridorda '" + sanaUstuni + "' " + (qabul ? n + " ish kuniga to'g'ri uzaymadi" : "rad etilgandan keyin o'zgarib ketdi"));
     }
 
     static java.time.LocalDate ishKuniQoshish(java.time.LocalDate d, int n) {
@@ -996,9 +1037,21 @@ public class BitimHolatlariTest extends BaseTest {
     }
 
     void dialogSelect(String option) {
-        WebElement in = dialogEl(By.cssSelector("input[id^='react-select']"));
-        in.sendKeys(Keys.ARROW_DOWN);
-        WebElement op = waitFor(() -> lastVisible(driver, By.xpath("//*[contains(@id,'-option-')][normalize-space(.)=\"" + option + "\"]")), 4);
+        By opBy = By.xpath("//*[contains(@id,'-option-')][normalize-space(.)=\"" + option + "\"]");
+        WebElement op = null;
+        // oyna endi ochilganda ro'yxat ba'zan ochilmaydi yoki variantlar kechikadi: 3 martagacha qayta ochiladi
+        for (int u = 0; u < 3 && op == null; u++) {
+            if (u > 0) {
+                List<String> bor = new ArrayList<>();
+                for (WebElement o : driver.findElements(By.xpath("//*[contains(@id,'-option-')]"))) try { if (o.isDisplayed()) bor.add(clean(o.getText())); } catch (Exception ignore) {}
+                System.out.println("Ro'yxatda '" + option + "' hali yo'q (ko'rinayotgan: " + bor + "), qayta ochiladi");
+                try { dialogEl(By.cssSelector("input[id^='react-select']")).sendKeys(Keys.ESCAPE); } catch (Exception ignore) {}
+                sleep(1000);
+            }
+            WebElement in = dialogEl(By.cssSelector("input[id^='react-select']"));
+            in.sendKeys(Keys.ARROW_DOWN);
+            op = waitFor(() -> lastVisible(driver, opBy), 4);
+        }
         Assert.assertNotNull(op, "Ro'yxatda '" + option + "' yo'q");
         jsClick(driver, op);
         sleep(300);

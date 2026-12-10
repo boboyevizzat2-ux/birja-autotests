@@ -33,7 +33,7 @@ public class BalansPage {
             if (r == null) continue;
             List<BigDecimal> nums = new ArrayList<>();
             for (WebElement td : r.findElements(By.cssSelector("td"))) {
-                String v = td.getText().replace("UZS", "").replaceAll("[\\s\\u00A0\\u202F]", "");
+                String v = td.getText().replaceAll("UZS|USD|EUR|RUB|\\$", "").replaceAll("[\\s\\u00A0\\u202F]", "").replace(",", ".");
                 if (v.matches("-?\\d+(\\.\\d+)?") && !v.equals(stir) && v.length() < 20) nums.add(new BigDecimal(v));
                 else if (v.isEmpty() && !nums.isEmpty()) nums.add(BigDecimal.ZERO);
             }

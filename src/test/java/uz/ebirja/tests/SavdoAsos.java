@@ -24,7 +24,10 @@ public abstract class SavdoAsos extends BaseTest {
     // sotuvchi treyder mijoz nomidan sotsa (masalan TESTINVEST 313141918): kontraktdagi "Sotuvchi", bitimlar "Mijozimning shartnomalari" da
     static final String SOTUVCHI_MIJOZ = Config.getOr("auction.sellerClient", "");
     /** Kontraktdagi sotuvchi STIR: mijoz nomidan bo'lsa mijozniki, aks holda treyder kompaniyasiniki. */
-    static final String SOTUVCHI_STIR_ = SOTUVCHI_MIJOZ.isEmpty() ? Config.getOr("trader1.stir", "311927414") : SOTUVCHI_MIJOZ;
+    // Mijoz faqat STIR (9 raqam) bilan berilsa mijoz hisoblanadi. Nom bilan berilsa (masalan "NEXTGEN") bu treyderning O'Z
+    // kompaniyasi (ro'yxatda STIR'siz chiqadi): bitimlar "Shartnomalar" (brokers-contracts) da, balans broker'da.
+    static final boolean SOTUVCHI_MIJOZDAN = SOTUVCHI_MIJOZ.matches(".*\\d{9}.*");
+    static final String SOTUVCHI_STIR_ = SOTUVCHI_MIJOZDAN ? SOTUVCHI_MIJOZ.replaceAll(".*?(\\d{9}).*", "$1") : Config.getOr("trader1.stir", "311927414");
     static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
 
     String dealNo;              // birinchi bitim raqami (B2600.... / A2600....)
@@ -164,7 +167,7 @@ public abstract class SavdoAsos extends BaseTest {
 
     void openContracts(String base, String tab) {
         // xaridor mijoz (masalan TESTIVEST) nomidan sotib olgan bo'lsa, bitim treyderda "Mijozimning shartnomalari" da turadi
-        boolean mijoz = (tab.equals("Sotib olish") && !XARIDOR_MIJOZ.isEmpty()) || (tab.equals("Sotish") && !SOTUVCHI_MIJOZ.isEmpty());
+        boolean mijoz = (tab.equals("Sotib olish") && !XARIDOR_MIJOZ.isEmpty()) || (tab.equals("Sotish") && SOTUVCHI_MIJOZDAN);
         driver.get(base + (mijoz ? "/uz/trader/contracts/client-contracts" : "/uz/trader/contracts/brokers-contracts"));
         sleep(500);
         jsClick(driver, waitFor(() -> visible(driver, By.xpath("//main//*[normalize-space(text())='" + tab + "']")), 20));

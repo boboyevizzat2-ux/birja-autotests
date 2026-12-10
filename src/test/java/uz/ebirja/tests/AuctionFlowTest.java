@@ -130,7 +130,7 @@ public abstract class AuctionFlowTest extends SavdoAsos {
 
     /** Moderator -> Kontraktlar: aynan shu vaqtda, shu sotuvchi yuborgan shu mahsulotli kontraktning ID si (begona kontrakt tasdiqlanmasin). */
     String moderatordaKontraktId(String vaqt) {
-        String stir = Config.getOr("trader1.stir", "311927414");
+        String stir = SOTUVCHI_STIR_;
         String id = waitFor(() -> {
             for (WebElement r : driver.findElements(By.cssSelector("main tbody tr")))
                 if (vaqt.equals(ustun(r, "Ariza yuborilgan sana")) && r.getText().contains(PRODUCT) && r.getText().contains(stir)) {
@@ -481,7 +481,17 @@ public abstract class AuctionFlowTest extends SavdoAsos {
         }
         Assert.assertNotNull(row, "Savdoga chiqarish jadvalida yangi kontrakt " + savdoRaqami + " (ID " + contractId + ") yo'q. Jadvaldagi '" + PRODUCT + "' kontraktlari: " + korilgan);
         System.out.println("4) savdoga chiqariladigan kontrakt: " + ustun(row, "Kontrakt raqami") + " (yangi yaratilgan ID " + contractId + ")");
-        WebElement gavel = row.findElements(By.cssSelector("td")).get(2).findElements(By.cssSelector("button, svg")).get(0);
+        // Savdoga chiqarish amali: "Savdoga chiqarish" ustunidagi 🔨 (oxirgi ustun "Auksion turi" = ko'rsatkich, bosilmaydi).
+        // Ustun sarlavha bo'yicha qatorning O'Z jadvalidan topiladi (sahifada "Takliflar" jadvali ham bor).
+        List<WebElement> th = row.findElements(By.xpath("ancestor::table[1]//thead//th"));
+        List<WebElement> td = row.findElements(By.cssSelector("td"));
+        int idx = -1;
+        for (int i = 0; i < th.size(); i++)
+            if (th.get(i).getText().replaceAll("\\s+", " ").trim().equalsIgnoreCase("Savdoga chiqarish")) { idx = i; break; }
+        if (idx < 0 || idx >= td.size()) idx = Math.min(1, td.size() - 1); // zaxira: 2-ustun
+        WebElement katak = td.get(idx);
+        List<WebElement> ichki = katak.findElements(By.cssSelector("button, [role='button'], svg"));
+        WebElement gavel = ichki.isEmpty() ? katak : ichki.get(0);
         try { jsClick(driver, gavel); } catch (Exception e) { js().executeScript("arguments[0].dispatchEvent(new MouseEvent('click',{bubbles:true}))", gavel); }
         WebElement lots = waitFor(() -> visible(driver, By.name("graphicLot")), 15);
         Assert.assertNotNull(lots, "'Savdoga qo'yish' oynasi ochilmadi");
@@ -676,14 +686,16 @@ public abstract class AuctionFlowTest extends SavdoAsos {
 
     /** Boshlang'ichdan PAST narx: taklif berish mumkin, lekin savatchada ko'rinmasligi va kontrakt tuzilmasligi kerak (o'chirilmaydi). */
     void pastNarx() {
-        String past = String.valueOf(Long.parseLong(NARX) - 100_000);
+        long narxSon = Long.parseLong(NARX);
+        // katta narxda 100 000 ga past; kichik narxda (masalan 1 USD) — yarmi (0.5)
+        String past = narxSon > 100_000 ? String.valueOf(narxSon - 100_000) : narxSon > 1 ? String.valueOf(narxSon - 1) : "0.5";
         try {
             WebElement p = yangiOyna();
             if (p == null) { negativXatolar.add("Past narx: oyna ochilmadi, tekshirilmadi"); return; }
             maydonYoz(p.findElement(By.cssSelector("input[placeholder='Miqdor']")), BID_LOTS);
             List<WebElement> n = p.findElements(By.cssSelector("input[placeholder='Narx'], input[name='price']"));
             if (n.isEmpty()) n = p.findElements(By.xpath(".//*[normalize-space(text())='Narx']/following::input[1]"));
-            String pv = maydonYoz(n.get(0), past).replaceAll("\\s", "");
+            String pv = maydonYoz(n.get(0), past).replaceAll("\\s", "").replace(",", ".");
             if (!pv.equals(past)) { negativXatolar.add("Past narx: maydonga " + past + " yozilmadi (" + pv + "), tekshirilmadi"); return; }
             int oldin = taklifSoni();
             jsClick(driver, p.findElement(By.xpath(".//button[normalize-space(.)='Sotib olish']")));
@@ -1143,11 +1155,15 @@ public abstract class AuctionFlowTest extends SavdoAsos {
 
     /** Tayyor oynada "Sotib olish" ni bosib, imzolaydi (b=0: salbiy urinish, imzo to'silgan). */
     void yuborish(WebElement panel, int b, String lotlar) {
+        long majburiyOldin = toasts(driver).stream().filter(x -> x.contains("Majburiy")).count();
         jsClick(driver, panel.findElement(By.xpath(".//button[normalize-space(.)='Sotib olish']")));
         if (b == 0) { sleep(3000); return; } // salbiy urinish: imzo to'silgan, parol yozilmaydi
         imzoYoki(() -> false, 1); // taklifda E-IMZO so'ralmaydi; chiqib qolsa parol kiritiladi
         List<String> t = toasts(driver);
-        Assert.assertFalse(t.stream().anyMatch(x -> x.contains("Majburiy")), "Taklif yuborilmadi: " + t);
+        // "Majburiy maydon" oldingi salbiy urinishdan (bo'sh lot) ekranda qolib ketgan bo'lishi mumkin:
+        // faqat bosishdan KEYIN yangi paydo bo'lgan "Majburiy" xato hisoblanadi
+        long keyin = t.stream().filter(x -> x.contains("Majburiy")).count();
+        Assert.assertFalse(keyin > majburiyOldin, "Taklif yuborilmadi: " + t);
         System.out.println("5) " + b + "-taklif: " + lotlar + " lotga taklif berildi. Xabarlar: " + t);
     }
 
@@ -1170,17 +1186,19 @@ public abstract class AuctionFlowTest extends SavdoAsos {
             openContracts(base, "Sotish");
             for (WebElement r : driver.findElements(By.cssSelector("main tbody tr"))) {
                 String tx = r.getText();
-                if (tx.contains(today) && tx.contains(PRODUCT) && tx.contains("Imzolash kutilmoqda") && shuSavdodanmi(tx)) {
+                // "Mijozimning shartnomalari" jadvalida mahsulot ustuni yo'q: u yerda bitim kontrakt raqami bo'yicha taniladi
+                boolean mahsulotOk = tx.contains(PRODUCT) || (SOTUVCHI_MIJOZDAN && savdoRaqami != null && clean(tx).contains("| " + savdoRaqami + " |"));
+                if (tx.contains(today) && mahsulotOk && tx.contains("Imzolash kutilmoqda") && shuSavdodanmi(tx)) {
                     if (savdoRaqami != null && !clean(tx).contains("| " + savdoRaqami + " | ")) { begona.add(cut(tx, 120)); continue; }
                     java.util.regex.Matcher m = java.util.regex.Pattern.compile("B\\d{8}").matcher(tx);
                     // sotuvchi o'zidan sotib olgan bitim (STIR ikki marta) = salbiy holat xatosi
-                    if (m.find() && tx.split("311927414", -1).length > 2) {
+                    if (m.find() && tx.split(SOTUVCHI_STIR_, -1).length > 2) {
                         String x = "Sotuvchi o'z mahsulotiga taklif bera oldi va bitim tuzildi: " + m.group();
                         if (!negativXatolar.contains(x)) negativXatolar.add(x);
                         continue;
                     }
                     if (m.start() >= 0 && !dealNos.contains(m.group())) dealNos.add(m.group());
-                    java.util.regex.Matcher lm = java.util.regex.Pattern.compile("UZS [|] ([0-9]+) [|]").matcher(clean(tx));
+                    java.util.regex.Matcher lm = java.util.regex.Pattern.compile("(?:UZS|USD) [|] ([0-9]+) [|]").matcher(clean(tx));
                     if (lm.find()) bitimLotlari.put(m.group(), Integer.parseInt(lm.group(1)));
                 }
             }

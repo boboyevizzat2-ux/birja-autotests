@@ -26,13 +26,23 @@ import static uz.ebirja.base.Ui.*;
 public class BitimHolatlariTest extends BaseTest {
     static final String CONTRACTS = "/uz/trader/contracts/brokers-contracts";
     // Sotuvchi (trader1) va xaridor (trader2) tashkilotlarining STIR raqamlari
-    static final String SOTUVCHI_STIR = Config.getOr("trader1.stir", "311927414");
+    static final String SOTUVCHI_STIR = SavdoAsos.SOTUVCHI_STIR_; // nom berilsa (o'z kompaniyasi) trader1.stir
+    /** Sotuvchi treyder mijoz nomidan sotadi: uning puli "Mijozlar balansi" da (broker balansida emas). */
+    static final boolean SOTUVCHI_MIJOZDAN = SavdoAsos.SOTUVCHI_MIJOZDAN; // nom (o'z kompaniyasi) = broker, STIR = mijoz
     static final String XARIDOR_STIR = Config.getOr("auction.buyerClient", Config.getOr("trader2.stir", "300417856"));
 
-    // Kutilgan jarima: kontrakt narxi (1 000 000) x 1 lot x zakalat 10% = 100 000
-    static final long JARIMA = Long.parseLong(Config.getOr("jarima.summa", "100000"));
-    // Kutilgan to'lov: bitim summasi 1 000 000 - zakalat 100 000
-    static final long TOLOV = Long.parseLong(Config.getOr("tolov.summa", "900000"));
+    // Summalar kontrakt valyutasida (USD bo'lsa dollarda), 1 lotli bitim uchun, auction.price dan hisoblanadi.
+    // Bitim summasi = narx; zakalat = 10%; to'lov = summa - zakalat. (1 000 000 -> 100 000 / 900 000; 1 USD -> 0.1 / 0.9)
+    static final BigDecimal SUMMA = new BigDecimal(Config.getOr("auction.price", "1000000"));
+    static final BigDecimal JARIMA = new BigDecimal(Config.getOr("jarima.summa",
+            SUMMA.multiply(new BigDecimal(Config.getOr("auction.zakalatFoiz", "10"))).divide(new BigDecimal(100)).toPlainString()));
+    static final BigDecimal TOLOV = new BigDecimal(Config.getOr("tolov.summa", SUMMA.subtract(JARIMA).toPlainString()));
+    static final BigDecimal YARIM = SUMMA.divide(new BigDecimal(2));      // YBHR yarmi
+    static final BigDecimal QOLDIQ = TOLOV.subtract(YARIM);                 // yarmidan keyin qaytadigan to'lov qoldig'i
+    static final BigDecimal NOL = BigDecimal.ZERO;
+
+    /** Operatsiya yozuvidagi summa ko'rinishi: 0.10 -> 0.1, 100000.00 -> 100000. */
+    static String sm(BigDecimal b) { return b.stripTrailingZeros().toPlainString(); }
 
     String base;
 
@@ -71,13 +81,13 @@ public class BitimHolatlariTest extends BaseTest {
         BigDecimal[] x0 = xaridorBalans(), s0 = sotuvchiBalans();
         ybhrTasdiqlash(no);
         BigDecimal[] x1 = xaridorBalans(), s1 = sotuvchiBalans();
-        pulFarqi(no, "YBHR to'liq", "xaridor", x0, x1, -1_000_000, 0);
-        pulFarqi(no, "YBHR to'liq", "sotuvchi", s0, s1, 1_000_000, 1_000_000 + JARIMA);
+        pulFarqi(no, "YBHR to'liq", "xaridor", x0, x1, SUMMA.negate(), NOL);
+        pulFarqi(no, "YBHR to'liq", "sotuvchi", s0, s1, SUMMA, SUMMA.add(JARIMA));
         String h = holatQanday("trader1", "Sotish", no);
         System.out.println("YBHR to'liq " + no + " holati: " + h);
         Assert.assertTrue(h.contains("Bajarildi"), no + ": to'liq YBHR tasdiqlangandan keyin holat 'Bajarildi' emas: " + h);
-        hisobTekshir(no, X + ">" + X + " 900000 toliq tolovini blokirovkalash", X + ">" + S + " 1000000 yetkazilgan tovar uchun tolov");
-        sotuvchiHisobTekshir(no, X + ">" + S + " 1000000 yetkazilgan tovar uchun tolov", S + ">" + S + " 100000 zakalat pulini blokirovkadan chiqarish");
+        hisobTekshir(no, X + ">" + X + " " + sm(TOLOV) + " toliq tolovini blokirovkalash", X + ">" + S + " " + sm(SUMMA) + " yetkazilgan tovar uchun tolov");
+        sotuvchiHisobTekshir(no, X + ">" + S + " " + sm(SUMMA) + " yetkazilgan tovar uchun tolov", S + ">" + S + " " + sm(JARIMA) + " zakalat pulini blokirovkadan chiqarish");
     }
 
     @Test(priority = 22, description = "2-bitim: to'lov -> YBHR (yarmi) -> kelishuv bilan bekor -> 'Qisman bajarildi'")
@@ -90,12 +100,12 @@ public class BitimHolatlariTest extends BaseTest {
         BigDecimal[] x0 = xaridorBalans(), s0 = sotuvchiBalans();
         ybhrTasdiqlash(no);
         BigDecimal[] x1 = xaridorBalans(), s1 = sotuvchiBalans();
-        pulFarqi(no, "YBHR yarmi", "xaridor", x0, x1, -500_000, 0);
-        pulFarqi(no, "YBHR yarmi", "sotuvchi", s0, s1, 500_000, 500_000);
+        pulFarqi(no, "YBHR yarmi", "xaridor", x0, x1, YARIM.negate(), NOL);
+        pulFarqi(no, "YBHR yarmi", "sotuvchi", s0, s1, YARIM, YARIM);
         bekorQilish(no, "Kelishuv", null, "Qisman bajarildi");
-        hisobTekshir(no, X + ">" + X + " 900000 toliq tolovini blokirovkalash", X + ">" + S + " 500000 yetkazilgan tovar uchun tolov",
-                X + ">" + X + " 400000 toliq tolovini blokirovkadan chiqarish", X + ">" + X + " 100000 zakalat pulini blokirovkadan chiqarish");
-        sotuvchiHisobTekshir(no, X + ">" + S + " 500000 yetkazilgan tovar uchun tolov", S + ">" + S + " 100000 zakalat pulini blokirovkadan chiqarish");
+        hisobTekshir(no, X + ">" + X + " " + sm(TOLOV) + " toliq tolovini blokirovkalash", X + ">" + S + " " + sm(YARIM) + " yetkazilgan tovar uchun tolov",
+                X + ">" + X + " " + sm(QOLDIQ) + " toliq tolovini blokirovkadan chiqarish", X + ">" + X + " " + sm(JARIMA) + " zakalat pulini blokirovkadan chiqarish");
+        sotuvchiHisobTekshir(no, X + ">" + S + " " + sm(YARIM) + " yetkazilgan tovar uchun tolov", S + ">" + S + " " + sm(JARIMA) + " zakalat pulini blokirovkadan chiqarish");
         bekorXatolarniTekshir(no);
     }
 
@@ -146,8 +156,8 @@ public class BitimHolatlariTest extends BaseTest {
             Assert.assertTrue(h.contains("To'lov kutilmoqda"), no + ": so'rov rad etilgach bitim holati o'zgardi: " + h);
         });
         BigDecimal[] x1 = xaridorBalans(), s1 = sotuvchiBalans();
-        pulFarqi(rad.keySet().toString(), "3 ta RAD ETILGAN", "xaridor", x0, x1, 0, 0);
-        pulFarqi(rad.keySet().toString(), "3 ta RAD ETILGAN", "sotuvchi", s0, s1, 0, 0);
+        pulFarqi(rad.keySet().toString(), "3 ta RAD ETILGAN", "xaridor", x0, x1, NOL, NOL);
+        pulFarqi(rad.keySet().toString(), "3 ta RAD ETILGAN", "sotuvchi", s0, s1, NOL, NOL);
         saqla(s1, x1);
         System.out.println("BEKOR: 6 ta so'rov yuborildi, 3 tasi RAD ETILDI " + rad + ": holat o'zgarmadi, ortiqcha pul yechilmadi ✓");
         bekorXatolarniTekshir(birinchi);
@@ -168,15 +178,16 @@ public class BitimHolatlariTest extends BaseTest {
         String kel = q.next(), xj = q.next(), sj = q.next();
         // XARIDOR brauzeri
         for (String no : radlar().keySet()) hisobTekshir(no);
-        hisobTekshir(kel, X + ">" + X + " 100000 zakalat pulini blokirovkadan chiqarish");
-        hisobTekshir(xj, X + ">" + S + " 100000 xaridorning jarima");
-        hisobTekshir(sj, S + ">" + X + " 100000 sotuvchining jarima", X + ">" + X + " 100000 zakalat pulini blokirovkadan chiqarish");
+        String z = " " + sm(JARIMA) + " ";
+        hisobTekshir(kel, X + ">" + X + z + "zakalat pulini blokirovkadan chiqarish");
+        hisobTekshir(xj, X + ">" + S + z + "xaridorning jarima");
+        hisobTekshir(sj, S + ">" + X + z + "sotuvchining jarima", X + ">" + X + z + "zakalat pulini blokirovkadan chiqarish");
         tugaganMenyular("trader2", "Sotib olish");
         // SOTUVCHI brauzeri
         for (String no : radlar().keySet()) sotuvchiHisobTekshir(no);
-        sotuvchiHisobTekshir(kel, S + ">" + S + " 100000 zakalat pulini blokirovkadan chiqarish");
-        sotuvchiHisobTekshir(xj, X + ">" + S + " 100000 xaridorning jarima", S + ">" + S + " 100000 zakalat pulini blokirovkadan chiqarish");
-        sotuvchiHisobTekshir(sj, S + ">" + X + " 100000 sotuvchining jarima");
+        sotuvchiHisobTekshir(kel, S + ">" + S + z + "zakalat pulini blokirovkadan chiqarish");
+        sotuvchiHisobTekshir(xj, X + ">" + S + z + "xaridorning jarima", S + ">" + S + z + "zakalat pulini blokirovkadan chiqarish");
+        sotuvchiHisobTekshir(sj, S + ">" + X + z + "sotuvchining jarima");
         tugaganMenyular("trader1", "Sotish");
         saqla(null, null); // saqlangan balans faqat bekor qilish stsenariylari orasida ishlatiladi
         bekorXatolarniTekshir("bekor qilish");
@@ -195,8 +206,8 @@ public class BitimHolatlariTest extends BaseTest {
         muddatUzaytirish(no, "To'lov muddatini uzaytirish", "payment-request", "To'lovning oxirgi muddati", true);
         muddatUzaytirish(no, "To'lov muddatini uzaytirish", "payment-request", "To'lovning oxirgi muddati", false);
         // muddat uzaytirishda hech kimning puli o'zgarmasligi kerak (jami ham, erkin ham)
-        pulFarqi(no, "To'lov muddatini uzaytirish", "xaridor", x0, xaridorBalans(), 0, 0);
-        pulFarqi(no, "To'lov muddatini uzaytirish", "sotuvchi", s0, sotuvchiBalans(), 0, 0);
+        pulFarqi(no, "To'lov muddatini uzaytirish", "xaridor", x0, xaridorBalans(), NOL, NOL);
+        pulFarqi(no, "To'lov muddatini uzaytirish", "sotuvchi", s0, sotuvchiBalans(), NOL, NOL);
         hisobTekshir(no); // muddat uzaytirishda pul harakati bo'lmasligi kerak
         sotuvchiHisobTekshir(no);
     }
@@ -208,9 +219,9 @@ public class BitimHolatlariTest extends BaseTest {
         BigDecimal[] x0 = xaridorBalans(), s0 = sotuvchiBalans();
         muddatUzaytirish(no, "Yetkazib berish muddatini uzaytirish", "delivered-request", "Oxirgi yetkazib berish kuni", true);
         muddatUzaytirish(no, "Yetkazib berish muddatini uzaytirish", "delivered-request", "Oxirgi yetkazib berish kuni", false);
-        pulFarqi(no, "Yetkazish muddatini uzaytirish", "xaridor", x0, xaridorBalans(), 0, 0);
-        pulFarqi(no, "Yetkazish muddatini uzaytirish", "sotuvchi", s0, sotuvchiBalans(), 0, 0);
-        hisobTekshir(no, X + ">" + X + " 900000 toliq tolovini blokirovkalash");
+        pulFarqi(no, "Yetkazish muddatini uzaytirish", "xaridor", x0, xaridorBalans(), NOL, NOL);
+        pulFarqi(no, "Yetkazish muddatini uzaytirish", "sotuvchi", s0, sotuvchiBalans(), NOL, NOL);
+        hisobTekshir(no, X + ">" + X + " " + sm(TOLOV) + " toliq tolovini blokirovkalash");
         sotuvchiHisobTekshir(no);
     }
 
@@ -240,7 +251,8 @@ public class BitimHolatlariTest extends BaseTest {
     /** SOTUVCHI hisobi (trader1 -> Broker balansi): shu bitim operatsiyalari kutilganlar bilan AYNAN solishtiriladi. */
     void sotuvchiHisobTekshir(String no, String... qoshimcha) {
         login("trader1");
-        balansTabida(() -> { operatsiyalarMos("SOTUVCHI HISOBI", S, no, () -> balansPage().brokerOperatsiyalari(no), qoshimcha); return null; });
+        balansTabida(() -> { operatsiyalarMos("SOTUVCHI HISOBI", S, no,
+                () -> SOTUVCHI_MIJOZDAN ? balansPage().hisobIchi(S, no) : balansPage().brokerOperatsiyalari(no), qoshimcha); return null; });
     }
 
     /** Har brauzerda balans uchun alohida tab ochiq turadi: ish sahifasi (bitimlar, so'rovlar) qayta ochilmaydi. */
@@ -265,11 +277,13 @@ public class BitimHolatlariTest extends BaseTest {
      * Bitim tuzilgandagi 4 ta operatsiya (zakalat bloki, 800 yig'im: hisoblandi/ushlab qolish/to'lash) har doim kutiladi.
      */
     void operatsiyalarMos(String nima, String stir, String no, java.util.function.Supplier<List<String>> oqish, String... qoshimcha) {
+        // yig'im summasi valyutaga qarab farq qiladi (so'mda 800): "*" = istalgan summa, logda ko'rinadi
+        String yig = Config.getOr("yigim.summa", SUMMA.compareTo(new BigDecimal(100_000)) >= 0 ? String.valueOf(YIGIM) : "*");
         List<String> kutilgan = new ArrayList<>(List.of(
-                stir + ">" + stir + " 100000 zakalat pulini blokirovkalash",
-                stir + ">" + BIRJA_STIR + " " + YIGIM + " vositachilik yigimini tolash",
-                stir + ">" + stir + " " + YIGIM + " vositachilik yigimini ushlab qolish",
-                stir + ">" + stir + " " + YIGIM + " vositachilik yigimini hisoblandi"));
+                stir + ">" + stir + " " + sm(JARIMA) + " zakalat pulini blokirovkalash",
+                stir + ">" + BIRJA_STIR + " " + yig + " vositachilik yigimini tolash",
+                stir + ">" + stir + " " + yig + " vositachilik yigimini ushlab qolish",
+                stir + ">" + stir + " " + yig + " vositachilik yigimini hisoblandi"));
         kutilgan.addAll(Arrays.asList(qoshimcha));
         List<String> qoldi = null, ortiqcha = null, topilgan = null;
         for (int u = 0; u < 3; u++) { // operatsiyalar biroz kechikib tushishi mumkin: 3 marta o'qiymiz
@@ -291,16 +305,27 @@ public class BitimHolatlariTest extends BaseTest {
     static void juftlash(List<String> kutilgan, List<String> qoldi, List<String> ortiqcha) {
         for (String k : kutilgan) {
             String[] b = k.split(" ", 3);
-            for (String t : ortiqcha) if (t.startsWith(b[0] + " " + b[1] + " ") && t.contains(b[2])) { ortiqcha.remove(t); qoldi.remove(k); break; }
+            for (String t : ortiqcha) {
+                String[] a = t.split(" ", 3);
+                if (a.length < 3 || !a[0].equals(b[0]) || !a[2].contains(b[2]) || !summaTeng(a[1], b[1])) continue;
+                ortiqcha.remove(t); qoldi.remove(k); break;
+            }
         }
+    }
+
+    /** Summalar sonli teng (0.10 = 0.1); kutilgan "*" bo'lsa istalgan summa. */
+    static boolean summaTeng(String topildi, String kutildi) {
+        if (kutildi.equals("*")) return true;
+        try { return new BigDecimal(topildi).compareTo(new BigDecimal(kutildi)) == 0; }
+        catch (NumberFormatException e) { return topildi.equals(kutildi); }
     }
 
     /** Sotuvchi (trader1) broker balansi: [barcha, erkin, band, qarzdorlik]. */
     BigDecimal[] sotuvchiBalans() {
         login("trader1");
-        BigDecimal[] r = balansTabida(() -> balansPage().broker());
-        Assert.assertNotNull(r, "Sotuvchining broker balansi o'qilmadi");
-        System.out.println("BALANS (sotuvchi, broker) " + S + ": " + Arrays.toString(r));
+        BigDecimal[] r = balansTabida(() -> SOTUVCHI_MIJOZDAN ? balansPage().mijoz(S) : balansPage().broker());
+        Assert.assertNotNull(r, "Sotuvchining balansi o'qilmadi");
+        System.out.println("BALANS (sotuvchi" + (SOTUVCHI_MIJOZDAN ? ", mijoz" : ", broker") + ") " + S + ": " + Arrays.toString(r));
         return r;
     }
 
@@ -526,12 +551,12 @@ public class BitimHolatlariTest extends BaseTest {
         if (oldin != null && keyin != null) {
             BigDecimal kamaydi = oldin[1].subtract(keyin[1]);
             BigDecimal barchaFarq = keyin[0].subtract(oldin[0]), bandFarq = keyin[2].subtract(oldin[2]);
-            boolean ok = kamaydi.longValue() == TOLOV && barchaFarq.signum() == 0 && bandFarq.longValue() == TOLOV;
-            System.out.println("TO'LOV " + no + ": erkin " + kamaydi.negate() + " (kutilgan -" + TOLOV + "), band +" + bandFarq + " (kutilgan +" + TOLOV + "), barcha " + barchaFarq + " (kutilgan 0)" + (ok ? " ✓" : ""));
-            Assert.assertEquals(kamaydi.longValue(), TOLOV, no + ": to'lovdan keyin xaridorning erkin mablag'i kutilgandek kamaymadi");
+            boolean ok = kamaydi.compareTo(TOLOV) == 0 && barchaFarq.signum() == 0 && bandFarq.compareTo(TOLOV) == 0;
+            System.out.println("TO'LOV " + no + ": erkin " + kamaydi.negate() + " (kutilgan -" + sm(TOLOV) + "), band +" + bandFarq + " (kutilgan +" + sm(TOLOV) + "), barcha " + barchaFarq + " (kutilgan 0)" + (ok ? " ✓" : ""));
+            Assert.assertTrue(kamaydi.compareTo(TOLOV) == 0, no + ": to'lovdan keyin xaridorning erkin mablag'i " + sm(TOLOV) + " ga kamaymadi: " + kamaydi);
             // to'lov pul blokirovkasi: jami o'zgarmaydi, erkin puldan bandga o'tadi
-            Assert.assertEquals(barchaFarq.longValue(), 0L, no + ": to'lovda xaridorning jami balansi o'zgarmasligi kerak edi");
-            Assert.assertEquals(bandFarq.longValue(), TOLOV, no + ": to'lovda band (blokirovka) summasi " + TOLOV + " ga oshmadi");
+            Assert.assertTrue(barchaFarq.signum() == 0, no + ": to'lovda xaridorning jami balansi o'zgarmasligi kerak edi: " + barchaFarq);
+            Assert.assertTrue(bandFarq.compareTo(TOLOV) == 0, no + ": to'lovda band (blokirovka) summasi " + sm(TOLOV) + " ga oshmadi: " + bandFarq);
         }
     }
 
@@ -647,13 +672,13 @@ public class BitimHolatlariTest extends BaseTest {
         return norm(clean((String) ((JavascriptExecutor) driver).executeScript("return arguments[0].parentElement.parentElement.innerText", it)));
     }
 
-    static long[] farq(BigDecimal[] a, BigDecimal[] b) { return new long[]{b[0].subtract(a[0]).longValueExact(), b[1].subtract(a[1]).longValueExact()}; }
+    static BigDecimal[] farq(BigDecimal[] a, BigDecimal[] b) { return new BigDecimal[]{b[0].subtract(a[0]), b[1].subtract(a[1])}; }
 
-    void pulFarqi(String no, String nima, String kim, BigDecimal[] oldin, BigDecimal[] keyin, long kBarcha, long kErkin) {
-        long[] f = farq(oldin, keyin);
-        boolean ok = f[0] == kBarcha && f[1] == kErkin;
-        System.out.println("BALANS FARQI (" + nima + ") " + no + " " + kim + ": barcha " + f[0] + " (kutilgan " + kBarcha + "), erkin " + f[1] + " (kutilgan " + kErkin + ")" + (ok ? " ✓" : ""));
-        Assert.assertTrue(ok, no + " " + nima + ": " + kim + " balansi noto'g'ri o'zgardi: barcha " + f[0] + "/" + kBarcha + ", erkin " + f[1] + "/" + kErkin);
+    void pulFarqi(String no, String nima, String kim, BigDecimal[] oldin, BigDecimal[] keyin, BigDecimal kBarcha, BigDecimal kErkin) {
+        BigDecimal[] f = farq(oldin, keyin);
+        boolean ok = f[0].compareTo(kBarcha) == 0 && f[1].compareTo(kErkin) == 0;
+        System.out.println("BALANS FARQI (" + nima + ") " + no + " " + kim + ": barcha " + sm(f[0]) + " (kutilgan " + sm(kBarcha) + "), erkin " + sm(f[1]) + " (kutilgan " + sm(kErkin) + ")" + (ok ? " ✓" : ""));
+        Assert.assertTrue(ok, no + " " + nima + ": " + kim + " balansi noto'g'ri o'zgardi: barcha " + sm(f[0]) + "/" + sm(kBarcha) + ", erkin " + sm(f[1]) + "/" + sm(kErkin));
     }
 
     /** Sotuvchi so'rov yuboradi va xaridor darhol TASDIQLAYDI (bitta bitim). */
@@ -675,11 +700,12 @@ public class BitimHolatlariTest extends BaseTest {
         boolean xJarima = XARIDOR_STIR.equals(jarimaStir);
         BigDecimal[] x1 = xaridorBalans(), s1 = sotuvchiBalans();
         // XARIDOR: kelishuv - zakalat (va to'langan qoldiq) qaytadi; xaridor jarimasi - 100 000 ketadi; sotuvchi jarimasi - 100 000 keladi va zakalat qaytadi
-        pulFarqi(no, tur, "xaridor", x0, x1, jarimaStir == null ? 0 : xJarima ? -JARIMA : JARIMA,
-                jarimaStir == null ? (kutilganHolat.startsWith("Qisman") ? 500_000 : JARIMA) : xJarima ? 0 : 2 * JARIMA);
+        BigDecimal ikkiJ = JARIMA.multiply(new BigDecimal(2));
+        pulFarqi(no, tur, "xaridor", x0, x1, jarimaStir == null ? NOL : xJarima ? JARIMA.negate() : JARIMA,
+                jarimaStir == null ? (kutilganHolat.startsWith("Qisman") ? QOLDIQ.add(JARIMA) : JARIMA) : xJarima ? NOL : ikkiJ);
         // SOTUVCHI: kelishuv - zakalat qaytadi; xaridor jarimasi - 100 000 keladi va zakalat qaytadi; sotuvchi jarimasi - 100 000 (zakalat) ketadi
-        pulFarqi(no, tur, "sotuvchi", s0, s1, jarimaStir == null ? 0 : xJarima ? JARIMA : -JARIMA,
-                jarimaStir == null ? JARIMA : xJarima ? 2 * JARIMA : 0);
+        pulFarqi(no, tur, "sotuvchi", s0, s1, jarimaStir == null ? NOL : xJarima ? JARIMA : JARIMA.negate(),
+                jarimaStir == null ? JARIMA : xJarima ? ikkiJ : NOL);
         saqla(s1, x1);
         // holat sotuvchi brauzeridagi bitimlar sahifasidan o'qiladi (xaridorda so'rovlar sahifasi ochiq qoladi)
         login("trader1");
@@ -979,7 +1005,8 @@ public class BitimHolatlariTest extends BaseTest {
 
     WebElement bitimQatori(String tab, String no) {
         // xaridor mijoz nomidan (auction.buyerClient) bo'lsa, trader2 da bitim "Mijozimning shartnomalari" da
-        boolean mijoz = tab.equals("Sotib olish") && !Config.getOr("auction.buyerClient", "").isEmpty();
+        boolean mijoz = (tab.equals("Sotib olish") && !Config.getOr("auction.buyerClient", "").isEmpty())
+                || (tab.equals("Sotish") && SOTUVCHI_MIJOZDAN);
         // sahifa bo'sh ochilib qolsa (sayt sekin/javob bermasa) bir marta qayta ochiladi
         WebElement t = null;
         for (int u = 0; u < 2 && t == null; u++) {

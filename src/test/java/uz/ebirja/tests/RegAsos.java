@@ -756,7 +756,7 @@ public abstract class RegAsos extends SavdoAsos {
             js().executeScript("arguments[0].focus()", in);
             in.sendKeys(mijozStir);
             WebElement op = waitFor(() -> {
-                for (WebElement o : driver.findElements(By.cssSelector("[id*='-option-']"))) try { if (o.isDisplayed() && o.getText().contains(mijozStir)) return o; } catch (Exception ignore) {}
+                for (WebElement o : driver.findElements(By.cssSelector("[id*='-option-']"))) try { if (o.isDisplayed() && java.util.regex.Pattern.compile("(?<!\\d)" + mijozStir + "(?!\\d)").matcher(o.getText()).find()) return o; } catch (Exception ignore) {}
                 return null;
             }, 6);
             Assert.assertNotNull(op, "Zarnigorning mijozlari orasida " + mijozStir + " yo'q");

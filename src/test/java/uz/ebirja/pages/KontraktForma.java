@@ -16,7 +16,7 @@ public class KontraktForma {
     public static final Map<String, String> TOGRI = new LinkedHashMap<>();
     static {
         TOGRI.put("amount", "1");
-        TOGRI.put("mainPrice", "1000000");
+        TOGRI.put("mainPrice", uz.ebirja.config.Config.getOr("auction.price", "1000000"));
         TOGRI.put("deliveryBasisDetail", "Avtotest");
         TOGRI.put("deliveryTerm", "10");
         TOGRI.put("sellerDepositPercentage", "10");
@@ -25,11 +25,43 @@ public class KontraktForma {
         TOGRI.put("specialConditionUz", "Avtotest");
         TOGRI.put("specialConditionUzc", "Avtotest");
         TOGRI.put("specialConditionRu", "Avtotest");
+        // ombor manzili (qoralama/ombor bermasa bo'sh qoladi va forma yuborilmaydi)
+        TOGRI.put("productLocationUz", "Avtotest manzil");
+        TOGRI.put("productLocationUzc", "Avtotest manzil");
+        TOGRI.put("productLocationRu", "Avtotest manzil");
+    }
+
+    /**
+     * Ro'yxatlarda (label -> kerakli variant) aniq tanlanadigan qiymatlar; qolganlari birinchi variant.
+     * Har bir forma uchun Config asosida quriladi (konstruktorda), shuning uchun alohida testcase
+     * (masalan Export) kerakli qiymatni sysproperty bilan berishi mumkin:
+     *   kontrakt.shakli  — standart "Ichki",  Export testi: "Export"
+     *   kontrakt.valyuta — standart "UZS"(so'm), Export testi: "USD"
+     */
+    public final Map<String, String> SELECT_TANLOV = new LinkedHashMap<>();
+    private void selectTanlovQur() {
+        SELECT_TANLOV.put("Kontrakt shakli", uz.ebirja.config.Config.getOr("kontrakt.shakli", "Ichki"));
+        SELECT_TANLOV.put("Valyuta", uz.ebirja.config.Config.getOr("kontrakt.valyuta", "UZS"));
+        // treyder mijoz nomidan sotsa: "Sotuvchi" ro'yxatidan shu STIR li mijoz (variant matnida STIR bor)
+        String sm = uz.ebirja.config.Config.getOr("auction.sellerClient", "");
+        if (!sm.isEmpty()) SELECT_TANLOV.put("Sotuvchi", sm);
+    }
+
+    /**
+     * Variant kerakli qiymatga mosmi: aynan teng; raqam (STIR) bo'lsa matn ichida alohida son bo'lib turadi;
+     * raqam bo'lmasa (kompaniya nomi, masalan o'z kompaniyasi "NEXTGEN" STIR'siz ko'rinadi) — matn ichida qism sifatida.
+     */
+    static boolean mosmi(String matn, String kerak) {
+        String t = matn.trim();
+        if (t.equalsIgnoreCase(kerak)) return true;
+        if (kerak.matches("\\d+")) return java.util.regex.Pattern.compile("(?<!\\d)" + kerak + "(?!\\d)").matcher(t).find();
+        return t.toLowerCase().contains(kerak.toLowerCase());
     }
 
     public KontraktForma(WebDriver d, String product) {
         this.d = d;
         this.product = product;
+        selectTanlovQur();
     }
 
     JavascriptExecutor js() { return (JavascriptExecutor) d; }
@@ -183,13 +215,61 @@ public class KontraktForma {
                     Object dis = js().executeScript("let c=arguments[0].closest('[class*=\"-container\"]'); return !c || c.className.includes('disabled') || arguments[0].disabled;", in);
                     if (Boolean.TRUE.equals(dis)) continue;
                     String val = String.valueOf(js().executeScript("let c=arguments[0].closest('[class*=\"-container\"]'); return c? c.innerText : '';", in)).trim();
-                    if (!val.isEmpty() && !val.toLowerCase().contains("tanlang")) { done.add(id); continue; }
                     String label = String.valueOf(js().executeScript("let el=arguments[0]; for(let i=0;i<8 && el;i++){ el=el.parentElement; if(!el) break; let l=el.querySelector('label'); if(l) return l.innerText; } return '';", in));
+                    String kerak = null;
+                    for (Map.Entry<String, String> t : SELECT_TANLOV.entrySet())
+                        if (label.replace("*", "").trim().startsWith(t.getKey())) kerak = t.getValue();
+                    // aniq qiymat kerak bo'lgan ro'yxatda boshqa qiymat (masalan, qoralamadagi "Ichki") bo'lsa — almashtiramiz
+                    if (!val.isEmpty() && !val.toLowerCase().contains("tanlang") && (kerak == null || mosmi(val, kerak))) { done.add(id); continue; }
                     js().executeScript("arguments[0].scrollIntoView({block:'center'})", in);
-                    if (label.startsWith("Mahsulot")) in.sendKeys(product);
+                    String optSel = "[id^='" + id.replace("-input", "") + "-option-']";
+                    if (label.startsWith("Mahsulot")) {
+                        in.sendKeys(product);
+                        waitFor(() -> d.findElements(By.cssSelector(optSel)).isEmpty() ? null : Boolean.TRUE, 6);
+                        sleep(800); // qidiruv natijalari to'liq kelsin
+                        List<WebElement> opts = d.findElements(By.cssSelector(optSel));
+                        List<String> nomlar = new ArrayList<>();
+                        WebElement aniq = null, boshi = null;
+                        for (WebElement o : opts) {
+                            String t = o.getText().trim();
+                            nomlar.add(t);
+                            if (aniq == null && t.equalsIgnoreCase(product)) aniq = o;
+                            if (boshi == null && t.toLowerCase().startsWith(product.toLowerCase())) boshi = o;
+                        }
+                        WebElement tanla = aniq != null ? aniq : boshi;
+                        if (tanla == null) {
+                            in.sendKeys(Keys.ESCAPE);
+                            throw new AssertionError("Mahsulot ro'yxatida '" + product + "' bilan boshlanadigan mahsulot yo'q. Chiqqan variantlar: " + nomlar);
+                        }
+                        System.out.println("Mahsulot tanlandi: " + tanla.getText().trim() + " (variantlar: " + nomlar + ")");
+                        jsClick(d, tanla);
+                        sleep(400);
+                        done.add(id);
+                        changed = true;
+                        continue;
+                    }
+                    else if (kerak != null) {
+                        in.sendKeys(Keys.ARROW_DOWN);
+                        waitFor(() -> d.findElements(By.cssSelector(optSel)).isEmpty() ? null : Boolean.TRUE, 4);
+                        WebElement tanla = null;
+                        List<String> bor = new ArrayList<>();
+                        for (WebElement o : d.findElements(By.cssSelector(optSel))) {
+                            bor.add(o.getText().trim());
+                            if (tanla == null && mosmi(o.getText(), kerak)) tanla = o;
+                        }
+                        if (tanla == null) {
+                            in.sendKeys(Keys.ESCAPE);
+                            throw new AssertionError("'" + label.trim() + "' ro'yxatida '" + kerak + "' varianti yo'q. Bor variantlar: " + bor);
+                        }
+                        System.out.println("Forma: " + label.replace("*", "").trim() + " = " + tanla.getText().trim());
+                        jsClick(d, tanla);
+                        sleep(400);
+                        done.add(id);
+                        changed = true;
+                        continue;
+                    }
                     else in.sendKeys(Keys.ARROW_DOWN);
                     // qat'iy kutish o'rniga: variantlar chiqishini kutamiz (ko'pi bilan 4 s)
-                    String optSel = "[id^='" + id.replace("-input", "") + "-option-']";
                     Object bor = waitFor(() -> d.findElements(By.cssSelector(optSel)).isEmpty() ? null : Boolean.TRUE, 4);
                     if (bor == null) { in.sendKeys(Keys.ESCAPE); done.add(id); continue; }
                     in.sendKeys(Keys.ENTER);

@@ -109,7 +109,10 @@ public abstract class BaseTest {
     protected WebDriver kim(String who) {
         WebDriver d = SESSIYALAR.get(who);
         if (d == null) {
-            ChromeOptions o = chromeOptions("chrome-profile-" + who); // har bir foydalanuvchiga alohida profil
+            // rol -> haqiqiy akkaunt: masalan rol.trader1=trader2 (sotuvchi rolida Dilshod), rol.trader2=trader1 (xaridor rolida Zarnigor)
+            String akk = uz.ebirja.config.Config.getOr("rol." + who, who);
+            if (!akk.equals(who)) System.out.println("ROL: " + who + " -> " + akk + " akkaunti");
+            ChromeOptions o = chromeOptions("chrome-profile-" + akk); // har bir akkauntga alohida profil
             ChromeDriver cd = new BirjaDriver(o); // 502/503/504 da 10 s kutib qayta ochadi
             grantEimzo(cd, saytlar());
             cd.manage().timeouts().pageLoadTimeout(Duration.ofSeconds(60));
@@ -117,7 +120,7 @@ public abstract class BaseTest {
             boolean trader = who.startsWith("trader");
             try {
                 uz.ebirja.base.Ui.loginByKey(d, trader ? uz.ebirja.config.Config.traderUrl() : uz.ebirja.config.Config.adminUrl(),
-                        uz.ebirja.config.Config.get(who + ".login"), trader);
+                        uz.ebirja.config.Config.get(akk + ".login"), trader);
             } catch (RuntimeException e) {
                 try { cd.quit(); } catch (Exception ignore) {} // kirmagan brauzer keyingi testga o'tib ketmasin
                 throw e;

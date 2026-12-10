@@ -8,6 +8,7 @@ import uz.ebirja.base.Eimzo;
 import uz.ebirja.config.Config;
 
 import java.io.File;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 
@@ -20,6 +21,10 @@ import static uz.ebirja.base.Ui.*;
 public abstract class SavdoAsos extends BaseTest {
     // xaridor qaysi mijoz nomidan taklif beradi (STIR yoki nom qismi); bo'sh bo'lsa ro'yxatdagi birinchisi
     static final String XARIDOR_MIJOZ = Config.getOr("auction.buyerClient", "");
+    // sotuvchi treyder mijoz nomidan sotsa (masalan TESTINVEST 313141918): kontraktdagi "Sotuvchi", bitimlar "Mijozimning shartnomalari" da
+    static final String SOTUVCHI_MIJOZ = Config.getOr("auction.sellerClient", "");
+    /** Kontraktdagi sotuvchi STIR: mijoz nomidan bo'lsa mijozniki, aks holda treyder kompaniyasiniki. */
+    static final String SOTUVCHI_STIR_ = SOTUVCHI_MIJOZ.isEmpty() ? Config.getOr("trader1.stir", "311927414") : SOTUVCHI_MIJOZ;
     static final DateTimeFormatter HM = DateTimeFormatter.ofPattern("HH:mm");
 
     String dealNo;              // birinchi bitim raqami (B2600.... / A2600....)
@@ -159,12 +164,35 @@ public abstract class SavdoAsos extends BaseTest {
 
     void openContracts(String base, String tab) {
         // xaridor mijoz (masalan TESTIVEST) nomidan sotib olgan bo'lsa, bitim treyderda "Mijozimning shartnomalari" da turadi
-        boolean mijoz = tab.equals("Sotib olish") && !XARIDOR_MIJOZ.isEmpty();
+        boolean mijoz = (tab.equals("Sotib olish") && !XARIDOR_MIJOZ.isEmpty()) || (tab.equals("Sotish") && !SOTUVCHI_MIJOZ.isEmpty());
         driver.get(base + (mijoz ? "/uz/trader/contracts/client-contracts" : "/uz/trader/contracts/brokers-contracts"));
         sleep(500);
         jsClick(driver, waitFor(() -> visible(driver, By.xpath("//main//*[normalize-space(text())='" + tab + "']")), 20));
         sleep(2000);
         sahifada100(driver);
+        if (mijoz) yangilariTepada();
+    }
+
+    /** "Mijozimning shartnomalari" eski bitimlardan boshlanadi: "Sana" ustuni bo'yicha kamayish tartibiga o'tkaziladi. */
+    void yangilariTepada() {
+        for (int u = 0; u < 2; u++) {
+            List<WebElement> rows = driver.findElements(By.cssSelector("main tbody tr"));
+            if (rows.size() < 2) return;
+            LocalDateTime birinchi = qatorSanasi(rows.get(0)), oxirgi = qatorSanasi(rows.get(rows.size() - 1));
+            if (birinchi == null || oxirgi == null || !birinchi.isBefore(oxirgi)) return; // allaqachon yangilari tepada
+            WebElement th = visible(driver, By.xpath("//main//thead//th[.//*[normalize-space(text())='Sana'] or normalize-space(.)='Sana']"));
+            if (th == null) { System.out.println("DIQQAT: 'Sana' ustuni sarlavhasi topilmadi, tartiblanmadi"); return; }
+            WebElement ikon = th.findElements(By.cssSelector("svg, img, button, span")).stream().reduce((a, b) -> b).orElse(th);
+            try { ikon.click(); } catch (Exception e) { jsClick(driver, ikon); }
+            sleep(1500);
+        }
+    }
+
+    static LocalDateTime qatorSanasi(WebElement r) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d{2}/\\d{2}/\\d{4})\\s*[|\\n ]\\s*(\\d{2}:\\d{2}:\\d{2})").matcher(r.getText());
+        if (!m.find()) return null;
+        try { return LocalDateTime.parse(m.group(1) + " " + m.group(2), java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss")); }
+        catch (Exception e) { return null; }
     }
 
     /** "Bitim holati" filtridan holatni tanlaydi; jadvalda faqat shu holatdagilar qolguncha kutadi. */

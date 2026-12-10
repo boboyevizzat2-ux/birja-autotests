@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- KONTRAKT LIMITI ("Sotuvchilar guruhi limitlari"): limit formasi, ijobiy va salbiy takliflar, "Ishlatilgan miqdor", limitni o'chirish.
+     Ishga tushirish: run-kontrakt-limit.bat  yoki  mvn test -Dsuite=kontrakt-limit.xml -->
+<suite name="eBirja: kontrakt limiti" verbose="1" preserve-order="true">
+    <test name="Kontrakt limiti (Винфос, 10 tonna)" preserve-order="true">
+        <classes>
+            <class name="uz.ebirja.tests.KontraktLimitTest"/>
+        </classes>
+    </test>
+</suite>

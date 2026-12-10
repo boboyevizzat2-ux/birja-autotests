@@ -34,3 +34,16 @@ auction.subsidiya.product=
 
 # Xaridor (trader2) qaysi mijoz nomidan taklif beradi: STIR yoki nom (bo'sh = birinchisi)
 auction.buyerClient=
+
+# Kontrakt limiti testi (KontraktLimitTest, run-kontrakt-limit.bat):
+# admin2 = ADMIN (Izzatillo) — "Sotuvchilar guruhi limitlari" sahifasi faqat unda ochiladi.
+# Zarnigor (trader1) NEXTGEN nomidan sotadi, Dilshod (trader2) mijozlari nomidan oladi (test o'zi rollarni almashtiradi).
+kl.product=Винфос
+kl.sellerStir=311927414
+kl.limit=10
+# Dilshodning 3 mijozi (A, B, C): TESTIVEST, QADIM SHOSH, SHOFIRKON AGRO EXPORT — hisobida pul bo'lishi kerak
+kl.xaridorlar=313141918,312470335,303749623
+kl.lots=50
+kl.savdoMinutes=12
+# true bo'lsa limit oxirida o'chirilmaydi
+kl.qoldir=false
